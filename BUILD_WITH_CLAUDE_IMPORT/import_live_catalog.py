@@ -176,11 +176,12 @@ def import_mcp(target: int, report: dict):
     path = OUT / "mcp_servers.jsonl"
     records = load_existing(path)
     details = report["sources"]["mcp_servers"]
-    offset = 0
-    # Resume from the first page after the existing unique records. Re-fetching
-    # a small overlap is safe because records are deduplicated by stable key.
-    if records:
-        offset = max(0, len(records) - (len(records) % LIMIT))
+    # Resume from the last confirmed page. Re-fetch the last page after a
+    # restart so a process interruption cannot silently skip records.
+    previous_offset = details.get("last_offset")
+    offset = max(0, int(previous_offset) if previous_offset is not None else 0)
+    if previous_offset is not None:
+        offset = max(0, offset)
     while len(records) < target:
         response, _ = get_json("/api/mcp-servers/list", {
             "limit": LIMIT, "offset": offset, "sort": "name"
