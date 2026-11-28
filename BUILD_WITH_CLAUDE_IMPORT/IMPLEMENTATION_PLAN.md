@@ -78,3 +78,47 @@ After running the discovery utility, inspect the report for documented or clearl
 5. whether source content is separately licensed for redistribution.
 
 If no supported bulk interface is evident, use the site's supported UI pagination or request an export from the maintainer rather than guessing undocumented endpoints. Keep metadata-only as the fallback for records whose code/license cannot be verified.
+
+
+## Phase 2 implementation — public metadata list routes
+
+The upstream web application source contains explicit Next.js GET handlers and client calls for the live catalog. The following routes are defined in the public upstream repository:
+
+- `GET /api/plugins/marketplaces?type=plugin|skill` — marketplace partitions and per-type counts.
+- `GET /api/plugins/list?type=plugin|skill&marketplaceId=...&limit=...&offset=...` — filtered, paginated plugin/skill metadata.
+- `GET /api/mcp-servers/list?limit=...&offset=...` — paginated MCP server metadata.
+
+Relevant source files:
+- `web-ui/app/api/plugins/marketplaces/route.ts`
+- `web-ui/app/api/plugins/list/route.ts`
+- `web-ui/app/api/mcp-servers/list/route.ts`
+- `web-ui/lib/plugin-db-server.ts`
+- `web-ui/lib/mcp-server-db.ts`
+
+A metadata-only importer is now available at:
+
+`BUILD_WITH_CLAUDE_IMPORT/import_live_catalog.py`
+
+It partitions plugin and skill requests by marketplace, pages the MCP list, writes resumable JSONL files under `catalog/buildwithclaude-live/`, and writes `import-report.json`. It preserves source fields, labels every row as metadata-only, retries transient errors, and never downloads or executes third-party code.
+
+### Important pagination limitation
+
+The inspected `getPluginsPaginated` database path in `web-ui/lib/plugin-db-server.ts` applies an underlying database limit of 1,000 rows before slicing by offset. The importer therefore partitions by marketplace and records any marketplace that exceeds this ceiling. This is an implementation limitation in the source code, not a claim that all records have been acquired. MCP pagination uses database `.limit(limit).offset(offset)` and does not show the same 1,000-row cap in the inspected function.
+
+### Run
+
+```bash
+python BUILD_WITH_CLAUDE_IMPORT/import_live_catalog.py
+```
+
+Outputs:
+- `catalog/buildwithclaude-live/plugins.jsonl`
+- `catalog/buildwithclaude-live/skills.jsonl`
+- `catalog/buildwithclaude-live/mcp_servers.jsonl`
+- `catalog/buildwithclaude-live/import-report.json`
+
+The importer stops each category at its requested target, or when the public endpoint reports no more records. A target is marked reached only after enough unique records have been written. The website totals are dynamic and may change during the run.
+
+### Full source files remain a separate phase
+
+This importer deliberately retrieves metadata only. A repository URL, a skill download route, or a plugin's install command does not establish permission to redistribute its code. Full content acquisition must be a separate, license-aware process with attribution and secret scanning.
