@@ -1,0 +1,58 @@
+{
+  "source": "https://buildwithclaude.com",
+  "generated_at_utc": "2026-11-28T16:28:44Z",
+  "method": "public_site_list_routes_defined_in_upstream_web_ui_source",
+  "mode": "metadata_only",
+  "targets": {
+    "plugins": 28000,
+    "skills": 7000,
+    "mcp_servers": 6000
+  },
+  "sources": {
+    "plugins": {
+      "endpoint": "/api/plugins/list",
+      "marketplaces_seen": 17001,
+      "marketplace_errors": [],
+      "truncated_marketplaces": [],
+      "imported": 28000,
+      "target_reached": true,
+      "last_marketplace": "Couchbase Plugin",
+      "last_offset": 0,
+      "unique_key_count": 28000
+    },
+    "skills": {
+      "endpoint": "/api/plugins/list?type=skill",
+      "marketplaces_seen": 16461,
+      "marketplace_errors": [],
+      "truncated_marketplaces": [],
+      "imported": 746,
+      "target_reached": false,
+      "last_marketplace": "Onelab Platform",
+      "last_offset": 0,
+      "unique_key_count": 746
+    },
+    "mcp_servers": {
+      "endpoint": "/api/mcp-servers/list",
+      "imported": 6098,
+      "reported_total": 8590,
+      "target_reached": true,
+      "last_offset": 6000,
+      "unique_key_count": 6098
+    }
+  },
+  "safety": {
+    "executed_imported_code": false,
+    "downloaded_third_party_source_code": false,
+    "secrets_requested": false,
+    "license_verified_for_every_record": false,
+    "note": "Metadata only. Verify individual project licenses before downloading or redistributing code."
+  },
+  "limitations": [
+    "The plugin list implementation in the inspected upstream source fetches at most 1,000 database rows per filtered query before applying offset. This importer partitions plugins and skills by marketplace and records any marketplace that hits this ceiling.",
+    "The live website's headline totals can change while importing.",
+    "A target is reached only when that many unique records are written to the JSONL file.",
+    "Transient HTTPS disconnects and incomplete chunked responses are retried up to eight times with exponential backoff."
+  ],
+  "completed_at_utc": "2026-11-28T17:37:49Z",
+  "all_targets_reached": false
+}
