@@ -69,63 +69,27 @@ def main():
     # Preserve exact source catalogs in the generated catalog directory too.
     if marketplace is not None:
         shutil.copy2(marketplace_path, CATALOG / "buildwithclaude-marketplace-source.json")
-    if mcp_data is not None:
-        shutil.copy2(mcp_path, CATALOG / "buildwithclaude-mcp-source.json")
-
-    records = []
-    counts = {"plugins": 0, "skills": 0, "mcp_servers": 0, "markdown_files": 0}
-
-    if isinstance(marketplace, dict):
-        plugins = marketplace.get("plugins", [])
-        if isinstance(plugins, list):
-            for i, item in enumerate(plugins):
+    if isinstance(mcp_data, dict):
+        servers = mcp_data.get("mcpServers", {})
+        if isinstance(servers, dict):
+            for server_id, item in servers.items():
                 if not isinstance(item, dict):
                     continue
-                counts["plugins"] += 1
-                records.append({
-                    "id": first_text(item, "name", "id") or f"upstream-plugin-{i+1}",
-                    "type": "plugin",
-                    "name": first_text(item, "name"),
-                    "description": first_text(item, "description"),
-                    "version": first_text(item, "version"),
-                    "license": first_text(item, "license"),
-                    "repository": first_text(item, "repository", "homepage"),
-                    "source_file": ".claude-plugin/marketplace.json",
-                    "content_status": "source_repository_preserved",
-                })
-
-    # Count skill documents present in the upstream checkout; do not infer
-    # website-wide skill totals from the number of plugin bundles.
-    for p in UPSTREAM.rglob("SKILL.md"):
-        if ".git" not in p.parts:
-            counts["skills"] += 1
-            records.append({
-                "id": str(p.relative_to(UPSTREAM)),
-                "type": "skill",
-                "name": p.parent.name,
-                "description": "",
-                "repository": "https://github.com/davepoon/buildwithclaude",
-                "source_file": str(p.relative_to(UPSTREAM)),
-                "content_status": "full_file_in_upstream_checkout",
-            })
-
-    if mcp_data is not None:
-        # The upstream file's exact schema may evolve; index likely server-like
-        # objects without making assumptions about every nested field.
-        for json_path, item in walk_records(mcp_data):
-            name = first_text(item, "name", "title", "id")
-            if name and any(k in item for k in ("url", "command", "transport", "description", "repository", "repo")):
+                meta = item.get("_metadata", {})
+                if not isinstance(meta, dict):
+                    meta = {}
                 counts["mcp_servers"] += 1
                 records.append({
-                    "id": first_text(item, "id", "name") or json_path,
+                    "id": server_id,
                     "type": "mcp_server",
-                    "name": name,
-                    "description": first_text(item, "description", "summary"),
-                    "repository": first_text(item, "repository", "repo", "github"),
-                    "endpoint": first_text(item, "url", "endpoint"),
-                    "transport": first_text(item, "transport", "protocol"),
+                    "name": first_text(meta, "displayName") or server_id,
+                    "description": first_text(meta, "description"),
+                    "category": first_text(meta, "category"),
+                    "vendor": first_text(meta, "vendor"),
+                    "repository": first_text(meta, "repository"),
+                    "docker_hub": first_text(meta, "dockerHub"),
+                    "command": first_text(item, "command"),
                     "source_file": "mcp-servers.json",
-                    "source_json_path": json_path,
                     "content_status": "metadata_from_upstream_catalog",
                 })
 
