@@ -10,6 +10,7 @@ This imports metadata only. It never executes or downloads third-party code.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import time
 from pathlib import Path
@@ -21,9 +22,10 @@ BASE = "https://buildwithclaude.com"
 OUT = Path("catalog/buildwithclaude-live")
 LIMIT = 100
 TARGETS = {"plugins": 28000, "skills": 7000, "mcp_servers": 6000}
-DELAY_SECONDS = 0.25
-TIMEOUT_SECONDS = 30
-USER_AGENT = "NOVA-BuildWithClaude-MetadataImporter/1.0"
+DELAY_SECONDS = 0.5
+TIMEOUT_SECONDS = 60
+MAX_ATTEMPTS = 8
+USER_AGENT = "NOVA-BuildWithClaude-MetadataImporter/1.1"
 
 
 def get_json(path: str, params: dict | None = None):
@@ -31,26 +33,49 @@ def get_json(path: str, params: dict | None = None):
     if params:
         url += "?" + urlencode(params)
     last_error = None
-    for attempt in range(5):
+    for attempt in range(MAX_ATTEMPTS):
         try:
             req = Request(url, headers={
                 "User-Agent": USER_AGENT,
                 "Accept": "application/json",
+                "Accept-Encoding": "identity",
+                "Connection": "close",
             })
+            # Read the complete response inside the retry scope. Mobile networks
+            # can abort a chunked HTTPS response after headers have arrived.
             with urlopen(req, timeout=TIMEOUT_SECONDS) as response:
                 raw = response.read()
-                return json.loads(raw.decode("utf-8")), response.status
+                status = response.status
+            payload = json.loads(raw.decode("utf-8"))
+            return payload, status
         except HTTPError as exc:
             last_error = exc
-            if exc.code not in (429, 500, 502, 503, 504):
+            if exc.code not in (408, 425, 429, 500, 502, 503, 504):
                 raise
             retry_after = exc.headers.get("Retry-After")
-            wait = float(retry_after) if retry_after and retry_after.isdigit() else min(2 ** attempt, 30)
-            time.sleep(wait)
-        except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+            try:
+                wait = min(float(retry_after), 60) if retry_after else min(2 ** attempt, 30)
+            except (TypeError, ValueError):
+                wait = min(2 ** attempt, 30)
+        except (
+            URLError, TimeoutError, ConnectionError, OSError,
+            http.client.IncompleteRead, http.client.RemoteDisconnected,
+            json.JSONDecodeError,
+        ) as exc:
             last_error = exc
-            time.sleep(min(2 ** attempt, 30))
-    raise RuntimeError(f"Request failed after retries: {url}: {last_error}")
+            wait = min(2 ** attempt, 30)
+
+        if attempt + 1 < MAX_ATTEMPTS:
+            print(
+                f"Temporary network/response error ({attempt + 1}/{MAX_ATTEMPTS}) "
+                f"for {path}; retrying in {wait}s: {last_error}",
+                flush=True,
+            )
+            time.sleep(wait)
+
+    raise RuntimeError(
+        f"Request failed after {MAX_ATTEMPTS} attempts: {url}: {last_error}"
+    )
 
 
 def load_existing(path: Path):
@@ -106,8 +131,8 @@ def import_plugin_type(label: str, api_type: str, target: int, report: dict):
     payload, _ = get_json("/api/plugins/marketplaces", {"type": api_type})
     marketplaces = payload.get("marketplaces", [])
     details["marketplaces_seen"] = len(marketplaces)
-    details["marketplace_errors"] = []
-    details["truncated_marketplaces"] = []
+    details.setdefault("marketplace_errors", [])
+    details.setdefault("truncated_marketplaces", [])
 
     for marketplace in marketplaces:
         if len(records) >= target:
@@ -132,6 +157,7 @@ def import_plugin_type(label: str, api_type: str, target: int, report: dict):
                     "marketplace": marketplace.get("displayName") or marketplace_id,
                     "offset": offset, "error": str(exc)
                 })
+                save_report(report)
                 break
             items = response.get("plugins", [])
             for item in items:
@@ -168,6 +194,7 @@ def import_plugin_type(label: str, api_type: str, target: int, report: dict):
     details["target_reached"] = len(records) >= target
     details["unique_key_count"] = len(records)
     write_jsonl(path, records)
+    save_report(report)
     return records
 
 
@@ -209,6 +236,7 @@ def import_mcp(target: int, report: dict):
     details["target_reached"] = len(records) >= target
     details["unique_key_count"] = len(records)
     write_jsonl(path, records)
+    save_report(report)
     return records
 
 
@@ -235,7 +263,8 @@ def main():
         "limitations": [
             "The plugin list implementation in the inspected upstream source fetches at most 1,000 database rows per filtered query before applying offset. This importer partitions plugins and skills by marketplace and records any marketplace that hits this ceiling.",
             "The live website's headline totals can change while importing.",
-            "A target is reached only when that many unique records are written to the JSONL file."
+            "A target is reached only when that many unique records are written to the JSONL file.",
+            "Transient HTTPS disconnects and incomplete chunked responses are retried up to eight times with exponential backoff."
         ],
     }
 
