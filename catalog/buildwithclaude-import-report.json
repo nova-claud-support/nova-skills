@@ -1,0 +1,24 @@
+{
+  "source_repository": "https://github.com/davepoon/buildwithclaude.git",
+  "generated_at": "2026-11-28T05:04:46.326853+00:00",
+  "scope": "upstream_curated_repository_only",
+  "targets": {
+    "plugins": 28000,
+    "skills": 7000,
+    "mcp_servers": 6000
+  },
+  "observed": {
+    "plugins": 246,
+    "skills": 455,
+    "mcp_servers": 199,
+    "markdown_files": 1612
+  },
+  "target_reached": {
+    "plugins": false,
+    "skills": false,
+    "mcp_servers": false
+  },
+  "files_preserved_at": "sources/buildwithclaude-upstream",
+  "index_file": "catalog/buildwithclaude-curated-index.json",
+  "warning": "Phase 1 imports only the upstream curated Git repository. It does not include the full live website catalog."
+}
