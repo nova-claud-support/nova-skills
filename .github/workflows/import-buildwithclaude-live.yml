@@ -1,0 +1,55 @@
+name: Import Build with Claude live catalog
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/import-buildwithclaude-live.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: buildwithclaude-live-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout NOVA repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run metadata importer
+        run: python BUILD_WITH_CLAUDE_IMPORT/import_live_catalog.py
+
+      - name: Upload import report and catalog as workflow artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildwithclaude-live-catalog
+          path: catalog/buildwithclaude-live/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit imported metadata
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog/buildwithclaude-live/
+          if git diff --cached --quiet; then
+            echo "No catalog changes to commit."
+          else
+            git commit -m "Import Build with Claude live catalog metadata"
+            git push origin HEAD:main
+          fi
