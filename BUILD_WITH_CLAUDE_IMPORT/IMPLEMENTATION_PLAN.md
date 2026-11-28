@@ -48,3 +48,33 @@ The upstream checkout preserves original files, directory structure, and license
 ## Current status
 
 Phase 1 bootstrap is ready. Phase 2 is **not yet implemented** because the public pages inspected expose live totals and paginated listings, but no verified bulk-export endpoint was established in this import preparation. The current upstream GitHub repository is not the full live catalog.
+
+
+## Phase 2 discovery update — 2026-11-28
+
+The live public pages were inspected directly:
+
+- `/plugins` reports **36,642** plugins.
+- `/skills` reports **10,090** skills.
+- `/mcp-servers` reports **8,484** MCP servers.
+- Each listing page exposes a search box and an "All Sources" total. The homepage reports the same approximate totals.
+- The site README describes the project as a discovery platform indexing community contributions; the upstream curated repository is not the whole site catalog.
+
+These totals confirm that the requested targets fit within the current visible catalog counts, but totals alone do not prove that every record can be exported or that full source code can be redistributed.
+
+A discovery-only utility has now been added:
+
+`BUILD_WITH_CLAUDE_IMPORT/discover_buildwithclaude_catalog.py`
+
+It fetches only the public homepage and three listing pages, then inspects linked public JavaScript assets for candidate route strings. It writes `catalog/buildwithclaude-web-discovery.json`. It deliberately does **not** call any discovered API route, does not authenticate, and does not download catalog records. This is a safe reconnaissance step, not a scraper.
+
+### Next validation gate
+
+After running the discovery utility, inspect the report for documented or clearly supported data interfaces. Before any bulk request, verify:
+1. the endpoint is public and intended for catalog access;
+2. pagination/cursors and stable record identifiers;
+3. rate limits and robots/terms constraints;
+4. what fields are available for plugin, skill, and MCP records;
+5. whether source content is separately licensed for redistribution.
+
+If no supported bulk interface is evident, use the site's supported UI pagination or request an export from the maintainer rather than guessing undocumented endpoints. Keep metadata-only as the fallback for records whose code/license cannot be verified.
