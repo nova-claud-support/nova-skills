@@ -93,14 +93,37 @@ def load_existing(path: Path):
 
 
 def stable_key(item: dict) -> str:
-    # Preserve source identity when available; fallback to source/type/name.
-    for field in ("id", "slug"):
-        value = item.get(field)
-        if value:
-            return f"{item.get('type', item.get('record_type', ''))}:{field}:{value}"
+    """Build a catalog identity without collapsing same-slug skills from different repos.
+
+    Slugs are not globally unique: skills.sh and community marketplaces commonly
+    reuse names such as 'review', 'commit', or 'deploy'. Prefer the source ID or
+    namespace, then combine repository/marketplace identity with the slug.
+    """
+    record_type = str(item.get("record_type") or item.get("type") or "").lower()
+    value = item.get("id")
+    if value:
+        return f"{record_type}:id:{value}"
+
+    namespace = item.get("namespace")
+    if namespace:
+        return f"{record_type}:namespace:{str(namespace).strip().lower()}"
+
+    slug = item.get("slug")
+    repository = item.get("repository") or item.get("repo") or item.get("source")
+    marketplace_id = item.get("marketplaceId") or item.get("catalog_marketplace_id")
+    marketplace_name = item.get("marketplaceName") or item.get("catalog_marketplace_name")
+
+    if slug and repository:
+        return f"{record_type}:repo:{str(repository).strip().lower()}:slug:{str(slug).strip().lower()}"
+    if slug and marketplace_id:
+        return f"{record_type}:marketplace:{str(marketplace_id).strip().lower()}:slug:{str(slug).strip().lower()}"
+    if slug and marketplace_name:
+        return f"{record_type}:marketplace-name:{str(marketplace_name).strip().lower()}:slug:{str(slug).strip().lower()}"
+
     return "|".join(str(item.get(k) or "") for k in (
-        "type", "marketplaceId", "marketplaceName", "namespace", "name", "repository"
-    )).lower()
+        "type", "record_type", "marketplaceId", "marketplaceName",
+        "namespace", "name", "repository", "slug"
+    )).strip().lower()
 
 
 def write_jsonl(path: Path, records: dict):
