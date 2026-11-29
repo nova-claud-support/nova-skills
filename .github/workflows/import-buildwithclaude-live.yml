@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - ".github/workflows/import-buildwithclaude-live.yml"
+      - "BUILD_WITH_CLAUDE_IMPORT/import_live_catalog.py"
 
 permissions:
   contents: write
