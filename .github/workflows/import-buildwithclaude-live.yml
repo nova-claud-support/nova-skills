@@ -33,6 +33,36 @@ jobs:
       - name: Run metadata importer
         run: python BUILD_WITH_CLAUDE_IMPORT/import_live_catalog.py
 
+      - name: Package all imported skills
+        if: always()
+        run: |
+          mkdir -p dist
+          if [ -f catalog/buildwithclaude-live/skills.jsonl ]; then
+            cp catalog/buildwithclaude-live/skills.jsonl dist/skills.jsonl
+          fi
+          if [ -f catalog/buildwithclaude-live/import-report.json ]; then
+            cp catalog/buildwithclaude-live/import-report.json dist/import-report.json
+          fi
+          cat > dist/README.txt <<'EOF'
+          NOVA Skills Catalog
+          
+          skills.jsonl contains the imported skill catalog records (metadata).
+          This archive does not bundle third-party SKILL.md source files or executable code.
+          Check each source repository's license before downloading or redistributing skill contents.
+          EOF
+          if [ -f dist/skills.jsonl ]; then
+            cd dist
+            zip -q -r ../NOVA-SKILLS.zip .
+          fi
+
+      - name: Upload NOVA skills ZIP
+        if: always() && hashFiles('NOVA-SKILLS.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-SKILLS-ZIP
+          path: NOVA-SKILLS.zip
+          retention-days: 30
+
       - name: Upload import report and catalog as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
