@@ -13,9 +13,9 @@
 
 الفهرس مرتب أبجدياً، وكل اسم مهارة مرتبط بملف Markdown الخاص بها.
 
-**[افتح قائمة 300 مهارة إضافية بالعربية مع فوائدها](مهارات-300-بالعربية.md)**
+**[Open the additional list of 300 skills and their benefits in English](300-skills-and-benefits.md)**
 
-القائمة الإضافية مصنفة حسب المجال، وتضم المهارات وفائدة كل واحدة منها بصيغة Markdown.
+The additional list is grouped by field and includes each skill with its benefit in Markdown format.
 
 ## طريقة الاستخدام
 
